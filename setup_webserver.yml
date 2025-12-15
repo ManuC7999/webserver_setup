@@ -1,0 +1,53 @@
+---
+- name: Configure Webserver (Apache or Nginx)
+  hosts: all
+  become: true
+  vars:
+    # Defaults (can be overridden by AAP Survey)
+    web_server_type: "apache" 
+    web_message: "Welcome to your automated web server!"
+
+  tasks:
+    # 1. Define variables based on selection (RedHat/CentOS assumed)
+    - name: Set Apache variables
+      ansible.builtin.set_fact:
+        package_name: "httpd"
+        service_name: "httpd"
+        web_root: "/var/www/html"
+      when: web_server_type == "apache"
+
+    - name: Set Nginx variables
+      ansible.builtin.set_fact:
+        package_name: "nginx"
+        service_name: "nginx"
+        web_root: "/usr/share/nginx/html"
+      when: web_server_type == "nginx"
+
+    # 2. Install the package
+    - name: Install Webserver Package
+      ansible.builtin.package:
+        name: "{{ package_name }}"
+        state: present
+
+    # 3. Enable and Start Service (Persists after restart)
+    - name: Start and Enable Service
+      ansible.builtin.service:
+        name: "{{ service_name }}"
+        state: started
+        enabled: true
+
+    # 4. Create the custom index page
+    - name: Deploy Custom Web Page
+      ansible.builtin.copy:
+        content: "<h1>{{ web_message }}</h1>"
+        dest: "{{ web_root }}/index.html"
+        mode: '0644'
+        
+    # 5. Open Firewall (Optional, dependent on environment)
+    - name: Allow HTTP traffic
+      ansible.posix.firewalld:
+        service: http
+        permanent: true
+        state: enabled
+        immediate: true
+      ignore_errors: true # Ignores if firewalld isn't present
